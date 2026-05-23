@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Juego de Fútbol Arcade</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #1e1e1e;
+      font-family: Arial, sans-serif;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    canvas {
+      background: linear-gradient(#87ceeb 0%, #87ceeb 60%, #3cb043 60%, #3cb043 100%);
+      border: 4px solid white;
+    }
+
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    #controls {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="info">Jugador: 0 | CPU: 0</div>
+<div id="controls">
+  Controles: A/D mover | W saltar | ESC = camuflaje
+</div>
+
+<canvas id="gameCanvas" width="1000" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const info = document.getElementById("info");
+
+const gravity = 0.5;
+const ground = 400;
+
+const player = {
+  x: 150,
+  y: ground,
+  width: 50,
+  height: 80,
+  color: "blue",
+  speed: 6,
+  velY: 0,
+  jumping: false,
+  score: 0
+};
+
+const cpu = {
+  x: 800,
+  y: ground,
+  width: 50,
+  height: 80,
+  color: "red",
+  speed: 4,
+  velY: 0,
+  jumping: false,
+  score: 0
+};
+
+const ball = {
+  x: 500,
+  y: 200,
+  radius: 20,
+  velX: 4,
+  velY: 2
+};
+
+const keys = {};
+
+// Porterías
+const leftGoal = {
+  x: 0,
+  y: 300,
+  width: 40,
+  height: 100
+};
+
+const rightGoal = {
+  x: 960,
+  y: 300,
+  width: 40,
+  height: 100
+};
+
+// Controles
+window.addEventListener("keydown", (e) => {
+  keys[e.key.toLowerCase()] = true;
+
+  if (e.key === "Escape") {
+    window.location.href = "https://www.google.com";
+  }
+
+  // Salto
+  if ((e.key.toLowerCase() === "w" || e.key === "ArrowUp") && !player.jumping) {
+    player.velY = -12;
+    player.jumping = true;
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+// Ratón opcional
+canvas.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  player.x = e.clientX - rect.left;
+});
+
+function updatePlayer() {
+  if (keys["a"] || keys["arrowleft"]) {
+    player.x -= player.speed;
+  }
+
+  if (keys["d"] || keys["arrowright"]) {
+    player.x += player.speed;
+  }
+
+  player.velY += gravity;
+  player.y += player.velY;
+
+  if (player.y >= ground) {
+    player.y = ground;
+    player.velY = 0;
+    player.jumping = false;
+  }
+}
+
+function updateCPU() {
+  if (cpu.x + cpu.width / 2 < ball.x) {
+    cpu.x += cpu.speed;
+  } else {
+    cpu.x -= cpu.speed;
+  }
+
+  if (ball.y < 250 && !cpu.jumping) {
+    cpu.velY = -10;
+    cpu.jumping = true;
+  }
+
+  cpu.velY += gravity;
+  cpu.y += cpu.velY;
+
+  if (cpu.y >= ground) {
+    cpu.y = ground;
+    cpu.velY = 0;
+    cpu.jumping = false;
+  }
+}
+
+function updateBall() {
+  ball.x += ball.velX;
+  ball.y += ball.velY;
+
+  // Rebote suelo
+  if (ball.y + ball.radius >= ground + 80) {
+    ball.y = ground + 80 - ball.radius;
+    ball.velY *= -0.85;
+  }
+
+  // Rebote techo
+  if (ball.y - ball.radius <= 0) {
+    ball.velY *= -1;
+  }
+
+  // Rebote paredes
+  if (ball.x - ball.radius <= 0 || ball.x + ball.radius >= canvas.width) {
+    ball.velX *= -1;
+  }
+
+  ball.velY += gravity * 0.4;
+
+  checkCollision(player);
+  checkCollision(cpu);
+
+  // Goles
+  if (
+    ball.x - ball.radius <= leftGoal.x + leftGoal.width &&
+    ball.y > leftGoal.y
+  ) {
+    cpu.score++;
+    resetBall();
+  }
+
+  if (
+    ball.x + ball.radius >= rightGoal.x &&
+    ball.y > rightGoal.y
+  ) {
+    player.score++;
+    resetBall();
+  }
+}
+
+function checkCollision(playerObj) {
+  if (
+    ball.x + ball.radius > playerObj.x &&
+    ball.x - ball.radius < playerObj.x + playerObj.width &&
+    ball.y + ball.radius > playerObj.y &&
+    ball.y - ball.radius < playerObj.y + playerObj.height
+  ) {
+    ball.velX = (ball.x - (playerObj.x + playerObj.width / 2)) * 0.2;
+    ball.velY = -8;
+  }
+}
+
+function resetBall() {
+  ball.x = canvas.width / 2;
+  ball.y = 200;
+  ball.velX = Math.random() > 0.5 ? 4 : -4;
+  ball.velY = 2;
+}
+
+function drawRect(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+function drawCircle(x, y, radius, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawField() {
+  // Césped
+  drawRect(0, ground + 80, canvas.width, 40, "#2f7d32");
+
+  // Línea central
+  ctx.strokeStyle = "white";
+  ctx.beginPath();
+  ctx.moveTo(canvas.width / 2, 200);
+  ctx.lineTo(canvas.width / 2, canvas.height);
+  ctx.stroke();
+}
+
+function drawGoals() {
+  drawRect(leftGoal.x, leftGoal.y, leftGoal.width, leftGoal.height, "white");
+  drawRect(rightGoal.x, rightGoal.y, rightGoal.width, rightGoal.height, "white");
+}
+
+function drawPlayer(obj) {
+  drawRect(obj.x, obj.y, obj.width, obj.height, obj.color);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawField();
+  drawGoals();
+
+  drawPlayer(player);
+  drawPlayer(cpu);
+
+  drawCircle(ball.x, ball.y, ball.radius, "yellow");
+
+  info.textContent = `Jugador: ${player.score} | CPU: ${cpu.score}`;
+}
+
+function gameLoop() {
+  updatePlayer();
+  updateCPU();
+  updateBall();
+  draw();
+
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
